@@ -1316,9 +1316,12 @@ async def set_group_warning_settings(chat_id, warning_limit=None, action=None):
 
 async def add_group_mute(chat_id, user_id, muted_by, duration_seconds):
     if int(duration_seconds) <= 0: raise ValueError("مدت سکوت باید بیشتر از صفر باشد.")
-    expires_at = int(time.time()) + int(duration_seconds)
+    now = int(time.time())
+    expires_at = now + int(duration_seconds)
     async with aiosqlite.connect(DATABASE_PATH) as db:
         await db.execute("INSERT INTO group_mutes (chat_id, user_id, muted_by, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT(chat_id, user_id) DO UPDATE SET muted_by=excluded.muted_by, expires_at=excluded.expires_at", (chat_id, user_id, muted_by, expires_at)); await db.commit()
+        await db.execute("INSERT INTO group_member_events (chat_id, user_id, actor_id, event_type, created_at) VALUES (?, ?, ?, 'muted', ?)", (chat_id, user_id, muted_by, now))
+        await db.commit()
     return expires_at
 
 async def remove_group_mute(chat_id, user_id):
@@ -1535,9 +1538,23 @@ async def get_daily_member_event_counts(chat_id):
         async with db.execute("SELECT event_type,COUNT(*) FROM group_member_events WHERE chat_id=? AND created_at>=? GROUP BY event_type", (chat_id,start)) as cur:
             return {row[0]: row[1] for row in await cur.fetchall()}
 
+async def get_daily_member_inviter_stats(chat_id, limit=4):
+    start = int(datetime.now(ZoneInfo("Asia/Tehran")).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    async with aiosqlite.connect(DATABASE_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("""
+            SELECT actor_id, COUNT(*) AS invites
+            FROM group_member_events
+            WHERE chat_id = ? AND event_type = 'joined'
+              AND actor_id IS NOT NULL AND actor_id != user_id
+              AND created_at >= ?
+            GROUP BY actor_id ORDER BY invites DESC LIMIT ?
+        """, (chat_id, start, limit)) as cur:
+            return [dict(row) for row in await cur.fetchall()]
+
 
 async def get_group_message_stats(chat_id, days=7, limit=10):
-    since = (datetime.now(timezone.utc) - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    since = (datetime.now(ZoneInfo("Asia/Tehran")) - timedelta(days=days - 1)).strftime("%Y-%m-%d")
     async with aiosqlite.connect(DATABASE_PATH) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""SELECT user_id, SUM(message_count) AS messages

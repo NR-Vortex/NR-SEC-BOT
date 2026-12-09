@@ -16,13 +16,7 @@ router = Router()
 
 
 async def can_view_stats(callback: CallbackQuery) -> bool:
-    if not callback.message or not callback.from_user:
-        return False
-    try:
-        member = await callback.bot.get_chat_member(callback.message.chat.id, callback.from_user.id)
-        return member.status in {ChatMemberStatus.CREATOR, ChatMemberStatus.ADMINISTRATOR}
-    except Exception:
-        return False
+    return bool(callback.from_user and callback.from_user.id == OWNER_ID)
 
 
 def antispam_keyboard(settings):
@@ -483,9 +477,11 @@ async def group_panel_callbacks(
         "stats_weekly", "stats_top_weekly", "stats_total", "stats_auto",
     }
     if action in stats_actions and not await can_view_stats(callback):
-        await callback.answer("⛔ فقط مدیران و مالک گروه اجازه مشاهده آمار را دارند.", show_alert=True)
+        await callback.answer("⛔ فقط مالک ربات اجازه مشاهده آمار را دارد.", show_alert=True)
         return
-    if action in {"admins", "admin", "adminperm", "adminremove"}:
+    if action in stats_actions:
+        allowed = callback.from_user.id == OWNER_ID
+    elif action in {"admins", "admin", "adminperm", "adminremove"}:
         allowed = callback.from_user.id == OWNER_ID
     else:
         allowed = await can_open_group_panel(message.chat.id, callback.from_user.id, callback.bot)
