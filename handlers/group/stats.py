@@ -1,7 +1,14 @@
 from aiogram import Router, F
 from aiogram.enums import ChatType, ChatMemberStatus
 from aiogram.types import Message
-from database.db import get_group_message_stats, get_group_user_stats, get_group_owners, get_daily_group_summary, has_group_moderator_permission
+from database.db import (
+    get_group_message_stats,
+    get_group_user_stats,
+    get_group_owners,
+    get_daily_group_summary,
+    get_daily_member_event_counts,
+    has_group_moderator_permission,
+)
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import jdatetime
@@ -29,15 +36,29 @@ async def can_view_stats(message):
 async def group_stats(message: Message):
     if not await can_view_stats(message):
         return
-    rows = await get_group_message_stats(message.chat.id, days=1)
+    rows = await get_group_message_stats(message.chat.id, days=1, limit=4)
     summary = await get_daily_group_summary(message.chat.id)
-    now = datetime.now(ZoneInfo("Asia/Tehran")); jalali = jdatetime.date.fromgregorian(date=now.date())
-    lines = ["📊 آمار روزانه گروه\n", "✅ فعالیت‌های امروز", f"▪️ {jalali.strftime('%A')} {jalali.day} {jalali.strftime('%B')} {jalali.year}", f"▪️ ساعت: {now.strftime('%H:%M:%S')}", "", "آمار پیام‌ها"]
-    labels = [("کل پیام‌ها", "messages"), ("پیام فورواردی", "forwarded"), ("فیلم", "video"), ("فیلم سلفی", "video_note"), ("آهنگ", "audio"), ("ویس", "voice"), ("عکس", "photo"), ("گیف", "animation"), ("استیکر", "sticker"), ("استیکر متحرک", "animated_sticker")]
-    lines.extend(f"- {label}: {summary[key]}" for label, key in labels)
-    lines += ["", "✅ فعال‌ترین اعضای گروه"]
-    for index, row in enumerate(rows[:10], 1):
+    events = await get_daily_member_event_counts(message.chat.id)
+    now = datetime.now(ZoneInfo("Asia/Tehran"))
+    jalali = jdatetime.date.fromgregorian(date=now.date())
+    weekdays = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه"]
+    months = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
+    lines = [
+        "✅ فعالیت های امروز :",
+        "",
+        f"▪️ {weekdays[now.weekday()]} {jalali.day} {months[jalali.month - 1]} {jalali.year}",
+        f"▪️ ساعت : {now.strftime('%H:%M:%S')}",
+        "",
+    ]
+    labels = [("کل پیام ها", "messages"), ("پیام فورواردی", "forwarded"), ("فیلم", "video"), ("فیلم سلفی", "video_note"), ("آهنگ", "audio"), ("ویس", "voice"), ("عکس", "photo"), ("گیف", "animation"), ("استیکر", "sticker"), ("استیکر متحرک", "animated_sticker")]
+    lines.extend(f"▪️ {label} : {summary.get(key, 0)}" for label, key in labels)
+    lines += ["", "✅ فعال ترین اعضای گروه:", ""]
+    medals = ["🥇 نفر اول", "🥈 نفر دوم", "🥉 نفر سوم", "🏅 نفر چهارم"]
+    for index, row in enumerate(rows, 1):
         profile = await get_group_user_stats(message.chat.id, row["user_id"])
         name = (profile or {}).get("full_name") or str(row["user_id"])
-        lines.append(f"{index}. {name} — {row['messages']:,} پیام")
+        lines.extend([f"{medals[index - 1]} : {name}", f"└─ ( {row['messages']} پیام  )", ""])
+    lines += ["✅ کاربران برتر در افزودن عضو :", ""]
+    lines.append("هنوز اطلاعاتی ثبت نشده است." if not events.get("joined") else f"🥇 نفر اول : ثبت‌کننده ورود\n└─ ( {events['joined']} اد )")
+    lines += ["", f"▪️ اعضای وارد شده با لینک : {events.get('joined_link', 0)}", f"▪️ اعضای اد شده : {events.get('joined', 0)}", f"▪️ کل اعضای وارد شده  : {events.get('joined_link', 0) + events.get('joined', 0)}", f"▪️ اعضای اخراج شده : {events.get('kicked', 0)}", f"▪️ اعضای سکوت شده : {events.get('muted', 0)}", f"▪️ اعضای لفت داده : {events.get('left', 0)}"]
     await message.reply("\n".join(lines))
