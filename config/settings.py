@@ -20,7 +20,7 @@ AI_API_URL = os.getenv(
 )
 
 DATABASE_PATH = "storage/bot.db"
-BOT_VERSION = "1.1.2"
+BOT_VERSION = "1.1.3"
 API_ID = int(os.getenv("API_ID", "0"))
 API_HASH = os.getenv("API_HASH", "")
 ASSISTANT_SESSION = os.getenv("ASSISTANT_SESSION", "sessions/assistant")

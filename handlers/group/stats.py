@@ -1,6 +1,6 @@
 from aiogram import Router, F
 from aiogram.enums import ChatType, ChatMemberStatus
-from aiogram.types import Message
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from database.db import (
     get_group_message_stats,
     get_group_user_stats,
@@ -14,6 +14,13 @@ from zoneinfo import ZoneInfo
 import jdatetime
 
 router = Router()
+
+
+def stats_report_keyboard():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📊 آمار های دیگر", callback_data="gpanel:stats")],
+        [InlineKeyboardButton(text="❌ بستن لیست", callback_data="groupstats:close")],
+    ])
 
 
 async def can_view_stats(message):
@@ -61,4 +68,14 @@ async def group_stats(message: Message):
     lines += ["✅ کاربران برتر در افزودن عضو :", ""]
     lines.append("هنوز اطلاعاتی ثبت نشده است." if not events.get("joined") else f"🥇 نفر اول : ثبت‌کننده ورود\n└─ ( {events['joined']} اد )")
     lines += ["", f"▪️ اعضای وارد شده با لینک : {events.get('joined_link', 0)}", f"▪️ اعضای اد شده : {events.get('joined', 0)}", f"▪️ کل اعضای وارد شده  : {events.get('joined_link', 0) + events.get('joined', 0)}", f"▪️ اعضای اخراج شده : {events.get('kicked', 0)}", f"▪️ اعضای سکوت شده : {events.get('muted', 0)}", f"▪️ اعضای لفت داده : {events.get('left', 0)}"]
-    await message.reply("\n".join(lines))
+    await message.reply("\n".join(lines), reply_markup=stats_report_keyboard())
+
+
+@router.callback_query(F.data == "groupstats:close")
+async def close_stats_report(callback: CallbackQuery):
+    if not callback.message:
+        await callback.answer()
+        return
+
+    await callback.message.edit_text("✅ پنل با موفقیت بسته شد")
+    await callback.answer("پنل بسته شد")
