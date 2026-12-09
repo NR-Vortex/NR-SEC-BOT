@@ -22,7 +22,10 @@ async def can_view_stats(message):
     return await has_group_moderator_permission(message.chat.id, message.from_user.id, "view_group_stats")
 
 
-@router.message(F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}), F.text == "آمار")
+@router.message(
+    F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}),
+    F.text.casefold().in_({"آمار", "امار"}),
+)
 async def group_stats(message: Message):
     if not await can_view_stats(message):
         return
