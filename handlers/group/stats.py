@@ -18,8 +18,8 @@ router = Router()
 
 def stats_report_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📊 آمار های دیگر", callback_data="gpanel:stats")],
-        [InlineKeyboardButton(text="❌ بستن لیست", callback_data="groupstats:close")],
+        [InlineKeyboardButton(text="آمار های دیگر", callback_data="gpanel:stats")],
+        [InlineKeyboardButton(text="بستن لیست", callback_data="groupstats:close")],
     ])
 
 
@@ -77,5 +77,5 @@ async def close_stats_report(callback: CallbackQuery):
         await callback.answer()
         return
 
-    await callback.message.edit_text("✅ پنل با موفقیت بسته شد")
+    await callback.message.edit_text("پنل با موفقیت بسته شد")
     await callback.answer("پنل بسته شد")
